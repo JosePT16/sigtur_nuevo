@@ -48,4 +48,6 @@ En el proyecto de Vercel, abre **Settings → Environment Variables** y agrega e
 | `SIGTUR_PASSWORD_HASH` | Hash generado por `npm.cmd run configurar-acceso`. |
 | `SIGTUR_SESSION_SECRET` | Secreto de firma de 32 bytes en base64url. Usa un valor propio para producción. |
 
+En las conexiones al pooler con `sslmode=verify-full`, la app usa el certificado raíz público incluido en [`lib/supabase-ca.pem`](lib/supabase-ca.pem). [Verificación TLS en Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement)
+
 En la base de Supabase, ejecuta [la migración de acceso](db/migrations/001_acceso_compartido.sql) si todavía falta `sigtur.intento_acceso`. Guarda las variables en Vercel antes del despliegue.
