@@ -29,6 +29,17 @@ function mostrar(campo, valor, catalogos) {
   return item ? item.etiqueta : String(valor);
 }
 
+function celdaExcel(campo, valor, catalogos) {
+  const texto = mostrar(campo, valor, catalogos);
+  if (texto === '') return null;
+  // Excel conserva hasta 15 dígitos de precisión en una celda numérica.
+  if (campo.tipo === 'entero' && /^-?\d{1,15}$/.test(texto)) return Number(texto);
+  if (campo.tipo === 'fecha' && /^\d{4}-\d{2}-\d{2}$/.test(texto) && texto >= '1900-03-01') {
+    return new Date(`${texto}T00:00:00Z`);
+  }
+  return texto;
+}
+
 function FiltroColumna({ campo, ancla, valores, filtro, cerrar, aplicar }) {
   const dialogo = useRef(null);
   const [busqueda, setBusqueda] = useState('');
@@ -161,6 +172,7 @@ export default function Inventario() {
   const [borrador, setBorrador] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const solicitud = useRef(0);
   const cuadricula = useRef(null);
   const tablaActual = tablas[tabla];
@@ -189,7 +201,7 @@ export default function Inventario() {
 
   const catalogos = useMemo(() => Object.fromEntries(Object.entries(datos.catalogos)
     .map(([key, items]) => [key, new Map(items.map(item => [item.valor, item]))])), [datos.catalogos]);
-  const visibles = tablaActual.campos.filter(campo => !(ocultas[tabla]?.[campo.key] ?? campo.adicional) ||
+  const visibles = tablaActual.campos.filter(campo => !ocultas[tabla]?.[campo.key] ||
     (borrador && (campo.obligatorio || campo.crear)));
   const opcionesFiltro = useMemo(() => {
     if (!menu) return [];
@@ -227,6 +239,7 @@ export default function Inventario() {
   function elegirTabla(nombre) {
     if (nombre === tabla || guardando) return;
     ++solicitud.current;
+    if (cuadricula.current) cuadricula.current.scrollLeft = 0;
     setTabla(nombre);
     setDatos(vacio);
     setEstado('cargando');
@@ -238,6 +251,26 @@ export default function Inventario() {
     setEdicion(null);
     setBorrador(null);
     setMensaje(null);
+  }
+
+  async function descargarExcel() {
+    setExportando(true);
+    try {
+      const { default: escribirExcel } = await import('write-excel-file/browser');
+      const encabezados = visibles.map(campo => ({ value: campo.label, fontWeight: 'bold' }));
+      const registros = filas.map(fila => visibles.map(campo => celdaExcel(campo, fila[campo.key], catalogos)));
+      await escribirExcel([encabezados, ...registros], {
+        fileName: `sigtur-${tabla.replaceAll('_', '-')}.xlsx`,
+        sheet: tablaActual.titulo,
+        columns: visibles.map(campo => ({ width: Math.max(Math.ceil(campo.ancho / 7), campo.label.length + 2) })),
+        dateFormat: 'yyyy-mm-dd',
+        stickyRowsCount: 1,
+      });
+    } catch {
+      setMensaje({ error: true, texto: `No se pudo descargar la vista de ${tablaActual.titulo} en Excel.` });
+    } finally {
+      setExportando(false);
+    }
   }
 
   function cambiarBorrador(key, valor) {
@@ -344,11 +377,15 @@ export default function Inventario() {
               </button>
               <button type="button" className="secondary" disabled={guardando} onClick={() => setEdicion(null)}>Cancelar</button>
             </div>}
+            <button type="button" className="secondary" onClick={descargarExcel}
+              disabled={estado !== 'conectado' || ocupado || exportando}>
+              {exportando ? 'Preparando Excel…' : 'Descargar Excel'}
+            </button>
             <details className="column-menu">
               <summary className="secondary">Columnas</summary>
               <div className="columns-panel">
                 {tablaActual.campos.map(campo => <label key={campo.key}>
-                  <input type="checkbox" checked={!(ocultas[tabla]?.[campo.key] ?? campo.adicional)}
+                  <input type="checkbox" checked={visibles.includes(campo)}
                     disabled={campo.key === 'nombre' || edicion?.campo === campo.key || (borrador && (campo.obligatorio || campo.crear))}
                     onChange={e => setOcultas(prev => ({ ...prev, [tabla]: { ...prev[tabla], [campo.key]: !e.target.checked } }))} />
                   {campo.label}
