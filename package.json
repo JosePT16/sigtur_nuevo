@@ -1,0 +1,17 @@
+{
+  "name": "sigtur-local",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "configurar-acceso": "node scripts/configurar-acceso.mjs",
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

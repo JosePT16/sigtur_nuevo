@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+backups/
+*.dump
+*.backup
+node_modules/
+.next/
+.vercel/
