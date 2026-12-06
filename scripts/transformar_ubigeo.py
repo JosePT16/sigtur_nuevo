@@ -1,7 +1,3 @@
-# /// script
-# dependencies = ["xlrd==2.0.2"]
-# ///
-
 import argparse
 import csv
 import re

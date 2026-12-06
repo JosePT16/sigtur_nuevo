@@ -5,5 +5,7 @@ backups/
 *.dump
 *.backup
 node_modules/
+.venv/
 .next/
 .vercel/
+data/

@@ -15,14 +15,21 @@ function respuestaError(error) {
     case '28P01': case '3D000': case 'ECONNREFUSED': case 'ETIMEDOUT':
       return respuesta({ error: 'No se pudo conectar a PostgreSQL.' }, 503);
     case '23503':
-      return respuesta({ error: 'Revisa los valores del catálogo. El tipo, subtipo o destino no coincide con la relación elegida.' }, 422);
+      if (error.constraint?.includes('producto') && error.table === 'recursos') {
+        return respuesta({ error: 'El producto y sus recursos deben compartir destino. Revisa las asignaciones de esos recursos.' }, 422);
+      }
+      if (error.table === 'atractivo_principal_conectividad') {
+        return respuesta({ error: 'Hay un tramo que vincula el centro y el atractivo en su destino actual. Revisa la conectividad.' }, 422);
+      }
+      return respuesta({ error: 'La relación no coincide con su catálogo o todavía tiene registros vinculados.' }, 422);
     case '23505':
       return respuesta({ error: 'Ya existe un registro con ese código o relación.' }, 409);
-    case '23514':
-      return respuesta({ error: error.message.startsWith('Los productos del atractivo principal')
-        ? 'El producto del atractivo principal debe pertenecer a su destino.' : 'Los valores no cumplen las reglas de la tabla.' }, 422);
+    case '23514': case '23502':
+      return respuesta({ error: 'Los valores no cumplen las reglas de la tabla.' }, 422);
     case '22003': case '22007': case '22008': case '22P02':
       return respuesta({ error: 'Revisa el formato de la fecha o el número ingresado.' }, 422);
+    case '40001': case '40P01':
+      return respuesta({ error: 'Otra edición coincidió con la tuya. Actualiza la tabla y vuelve a guardar.' }, 409);
     default:
       console.error('Error de datos SIGTUR', error.code || error.name);
       return respuesta({ error: 'No se pudo completar la operación con PostgreSQL.' }, 500);

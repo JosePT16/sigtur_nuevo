@@ -6,6 +6,44 @@ para llevarlo a clean
 
 uv run .\scripts\transformar_ubigeo.py
 
+## Fichas del Inventario de Recursos Turísticos
+
+Desde la raíz del proyecto, este comando lee los hipervínculos de la columna **Ficha** del Excel y extrae el contenido público de cada página. Requiere **uv** y conexión a MINCETUR para la primera descarga.
+
+~~~powershell
+uv run scripts/extraer_fichas_irt.py "data/raw/3.11.2026 IRT Pajuelo.xlsx"
+~~~
+
+Para una prueba, agrega `--muestra 15`. Selecciona filas repartidas entre el inicio y el final del libro. El extractor identifica cada sección por su título, conserva secciones nuevas y cuenta su presencia durante la misma descarga. Comprueba que el código publicado coincida con el del enlace.
+
+La salida predeterminada es `data/extraido/irt/<primeros 12 caracteres del SHA-256 del Excel>/`.
+
+- **`fichas.jsonl`** es el archivo para análisis o importación. Cada línea contiene una ficha completa, con su código, URL, campos generales, secciones y referencias a fotos y enlaces. Las tablas conservan sus etiquetas, valores, celdas combinadas y casillas marcadas. Las fechas y cantidades de la web mantienen su representación publicada. Los marcadores `--`, `undefined` y las celdas vacías se representan como `null` en los datos tabulares. El bloque `origen_excel` incluye el nombre y la huella SHA-256 del libro, la hoja, la fila y los valores originales. Si varias filas apuntan al mismo código, se agrupan en esa línea.
+- **`indice.json`** registra la línea del consolidado que corresponde a cada fila del Excel (numerada desde 1), los errores pendientes y los recuentos por sección. Una muestra genera `fichas-muestra-N.jsonl` e `indice-muestra-N.json`.
+- **`html/<cod_ficha>.html.gz`** conserva los bytes de cada página validada. El JSON incluye su SHA-256. Una respuesta con estructura o código inesperados queda en `por_revisar/` para inspección.
+
+El script escribe cada ficha en una línea de un archivo de trabajo y publica el consolidado al terminar el recorrido. Para reanudar una descarga interrumpida o reintentar las filas pendientes, repite el mismo comando. El consolidado se reconstruye en el orden del Excel reutilizando las páginas guardadas. El código de salida es 1 si quedan errores. Para reproducir una extracción, conserva el Excel, la carpeta `html/` y la versión del script. Agrega `--sin-red` y usa la misma selección de filas. Para tomar una captura nueva del portal, usa `--salida` con una carpeta nueva.
+
+Para leer el consolidado con sangría en un editor, genera `fichas.json` junto al JSONL. El comando recibe la ruta del archivo de la captura que quieras formatear.
+
+~~~powershell
+uv run scripts/formatear_fichas.py "data/extraido/irt/90595c12360a/fichas.jsonl"
+~~~
+
+## Recursos en Supabase
+
+La tabla `sigtur.recursos` tiene una fila por código MINCETUR. El corte del 3 de noviembre de 2026 incluye los 6.313 códigos del Excel. El recurso 14727 tiene datos del Excel y queda pendiente de ficha. Las fechas de creación y modificación de la fuente se conservan aparte de la fecha de actualización del inventario.
+
+Los catálogos `categoria_recurso`, `tipo_recurso`, `subtipo_recurso` y `jerarquia_recurso` validan la clasificación. Las tablas `recurso_*` contienen el detalle de visitas, rutas, ingresos, temporadas, actividades, servicios, infraestructura, accesibilidad, saneamiento, responsables y referencias. La vista `recurso_foto` devuelve los enlaces de la galería. Los detalles se consultan por `id_recurso`. La tabla `recurso_coordenada_observada` conserva los valores originales cuando falta una coordenada o excede el rango geográfico.
+
+Para comprobar la preparación de esta carga, ejecuta `uv run scripts/cargar_recursos.py`. Requiere el Excel, el JSONL, su índice, `psql` y la conexión de Supabase en `.env.vercel`. El comando consulta el ubigeo existente y prepara los datos en archivos temporales. La opción `--aplicar` ejecuta la migración desde el esquema inicial de `db/schema.sql`, verifica los recuentos y retira el inventario anterior dentro de la misma transacción. Está diseñada para ejecutarse una vez por base.
+
+## Destinos turísticos 2024
+
+La migración `003_destinos_2024.sql` toma exclusivamente la hoja `DESTINOS 2024` de la matriz consolidada al 05.08.2026. Para repetir la conciliación contra Supabase y escribir el informe de pendientes, ejecuta `uv run scripts/cargar_destinos_2024.py`. La opción `--aplicar` efectúa el reemplazo desde el esquema anterior en una transacción. El archivo `data/extraido/destinos_2024_pendientes.csv` identifica las celdas, los nombres originales, el motivo y los códigos candidatos cuando existen.
+
+`destino_region` relaciona cada destino con una o varias regiones oficiales. `producto_recurso` expone las asignaciones de los recursos y `producto_actividad` vincula los productos al catálogo de actividades. `atractivo_principal` conserva la identidad del recurso y sus campos propios. Un destino puede tener varios principales o quedar pendiente de asignación.
+
 ## Interfaz local
 
 Con PostgreSQL en ejecución, ejecuta estos comandos desde la carpeta del proyecto.
@@ -34,7 +72,11 @@ Después de configurar el acceso, inicia o reinicia la app.
 npm.cmd run dev
 ```
 
-Abre `http://127.0.0.1:3000`. Selecciona una celda para editarla o usa **Agregar fila**. El selector de producto de un atractivo principal muestra los productos de su destino. Al crear un destino, el formulario requiere un atractivo principal y un centro de soporte para guardar los tres registros en la misma transacción.
+Abre `http://127.0.0.1:3000`. La app consulta la base indicada en `DATABASE_URL` con las migraciones del inventario y de los anexos hasta la 007.
+
+- **Edición** permite elegir la entidad y su tabla de detalle. En Recursos se eligen por nombre el destino y el producto y se guardan juntos. En las fichas de destino, producto, centro de soporte y atractivo principal se pueden corregir los datos y sus relaciones. Los valores vacíos permanecen pendientes. Al crear un destino se requiere al menos un centro de soporte.
+- **Confirmación** muestra los destinos con sus productos y los productos con sus recursos. Los filtros **Sin producto** y **Sin recurso** muestran las asignaciones pendientes. La columna de meses con dato cuenta tanto los meses de visita como los que figuran fuera de temporada.
+- **Catálogos de validación** permite consultar, filtrar y descargar los valores disponibles. La API acepta cambios únicamente en las entidades y los detalles habilitados para edición.
 
 ## Despliegue en Vercel
 
