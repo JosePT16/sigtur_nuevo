@@ -4,7 +4,7 @@ La tarea es revisar **Destinos, Productos, Centros de soporte y Atractivos princ
 
 ## Cómo revisar una fila
 
-1. En **Edición**, selecciona tu **Región**, elige una de las cuatro tablas y busca el registro por nombre. Comprueba el nombre del destino en el encabezado del PDF. Algunas fichas reúnen varios destinos. [Anexos por departamento](<data/raw/DESTINOS TURÍSTICOS 2024-20261118T151058Z-1-001/>)
+1. En **Edición**, selecciona tu **Región**, elige una de las cuatro tablas y busca el registro por nombre. Comprueba el nombre del destino en el encabezado del PDF. Algunas fichas reúnen varios destinos.
 2. Lee la leyenda de columnas. **Verde** indica datos de consulta. En **rojo**, contrasta el dato y edítalo aquí si corresponde. En **amarillo**, comprueba la asignación y corrígela en la tabla que indica la ventana o la nota al pie.
 3. Usa el ícono **ⓘ** para localizar el cuadro y el campo exactos del PDF. Pasa el puntero, enfoca el ícono con el teclado o tócalo. Cuando figuren dos referencias, revisa ambas. Abre **Ver** o **Editar** para consultar el detalle.
 4. Guarda las correcciones y marca la casilla **Validado** junto al nombre al terminar de revisar la fila completa. La marca se guarda al pulsarla. Si queda una duda, deja la fila pendiente. Si necesitas reabrir una fila ya validada, desmarca la casilla.
@@ -39,7 +39,7 @@ Abre **Avance** para ver las filas **validadas** y **pendientes**. La región se
 
 Usa los **PDF del Anexo 2 y del Anexo 4** del departamento.
 
-Por ejemplo, en **Tacna**, el cuadro del Anexo 2 empieza en la página 1. En el Anexo 4, la página 1 contiene el alcance y el cuadro 1.1 de productos y atractivos. La PPV comienza en la página 2 y la vocación está en la página 3. En los PDF que reúnen varios destinos, busca primero el nombre del destino. [Anexo 2 de Tacna](<data/raw/DESTINOS TURÍSTICOS 2024-20261118T151058Z-1-001/TACNA/ANEXO 2 - ÁMBITO DE DESTINO TACNA.pdf>) · [Anexo 4 de Tacna](<data/raw/DESTINOS TURÍSTICOS 2024-20261118T151058Z-1-001/TACNA/ANEXO 4 Caracterizacion Destino Tacna.pdf>)
+Por ejemplo, en **Tacna**, el cuadro del Anexo 2 empieza en la página 1. En el Anexo 4, la página 1 contiene el alcance y el cuadro 1.1 de productos y atractivos. La PPV comienza en la página 2 y la vocación está en la página 3. En los PDF que reúnen varios destinos, busca primero el nombre del destino.
 
 | Dónde | Qué comparar con el anexo |
 | --- | --- |
@@ -63,7 +63,7 @@ Comprueba el **nombre**, el **destino** y el **tipo de centro** (principal o sec
 | **Planta turística → Ver** | Compara las cantidades por servicio para ese centro (hospedaje, restaurantes, agencias de viajes y transporte turístico). Despliega **Fuente y referencia** para comprobar denominación original, medio de verificación, archivo y ubicación. |
 | **Infraestructura y servicios → Ver** | Revisa cada componente de transporte, servicios básicos y telecomunicaciones en su propia fila. Conserva la descripción del anexo, incluida la cobertura o condición que indique. Revisa también fuente, archivo y ubicación. |
 
-**Ejemplo de Abancay.** En el PDF de Apurímac, página 2, el cuadro **Oferta 1.2** indica **12** agencias de viajes y turismo. La fila **Transporte turístico** deja la cantidad vacía. En **Edición → Centros de soporte → Abancay → Planta turística**, el resultado esperado es **12** para agencias y una cantidad en blanco para transporte. [Anexo 4 de Apurímac, ficha de Abancay, página 2](<data/raw/DESTINOS TURÍSTICOS 2024-20261118T151058Z-1-001/APURIMAC/ANEXO 4 Caracterizacion Destinos Apurimac. ago 2024.pdf>)
+**Ejemplo de Abancay.** En el Anexo 4 de Apurímac, página 2, el cuadro **Oferta 1.2** indica **12** agencias de viajes y turismo. La fila **Transporte turístico** deja la cantidad vacía. En **Edición → Centros de soporte → Abancay → Planta turística**, el resultado esperado es **12** para agencias y una cantidad en blanco para transporte.
 
 ### Atractivos principales
 
@@ -80,4 +80,4 @@ En el anexo, «atractivo» puede referirse a un recurso del inventario. Identif�
 
 1. En **Edición → Destinos**, busca el destino y pulsa **Ver** en **Productos Turísticos**. Contrasta la lista de productos con el anexo y revisa el atractivo principal y los centros de soporte en esa misma fila.
 2. En **Edición → Productos**, pulsa **Ver** en la columna amarilla **Recursos turísticos** para comprobar qué recursos tiene asignados el producto. Si hay un error, abre **Edición → Recursos**, busca el recurso y corrige su **Producto**. El filtro **Sin producto** muestra los recursos pendientes de asignación. Para revisar los doce meses del producto, abre **Temporada de visita → Editar** en **Productos**.
-3. Si un vínculo sigue vacío, vuelve al pasaje del anexo. Cuando la ficha permita más de una interpretación, deja el caso para caracterización manual. Puedes consultar los pendientes de la carga original como punto de partida. [Coincidencias de destinos y recursos](data/extraido/destinos_2024_pendientes.csv) · [Centros de soporte](data/extraido/centros_soporte_pendientes.csv) · [Institucionalidad](data/extraido/destinos_institucionalidad_pendientes.csv)
+3. Si un vínculo sigue vacío, vuelve al pasaje del anexo. Cuando la ficha permita más de una interpretación, deja el caso para caracterización manual.
