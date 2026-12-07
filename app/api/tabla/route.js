@@ -1,5 +1,5 @@
 import { ErrorDeDatos } from '../../../lib/db';
-import { guardarFila, leerTabla } from '../../../lib/datos';
+import { guardarFila, leerDetalleCentro, leerDetallePrincipal, leerTabla } from '../../../lib/datos';
 import { mismoOrigen, sesionValida, sinCache } from '../../../lib/sesion';
 
 export const runtime = 'nodejs';
@@ -39,7 +39,11 @@ function respuestaError(error) {
 export async function GET(request) {
   try {
     if (!await sesionValida()) return respuesta({ error: 'Inicia sesión para acceder a SIGTUR.' }, 401);
-    return respuesta(await leerTabla(new URL(request.url).searchParams.get('tabla')));
+    const params = new URL(request.url).searchParams;
+    const tabla = params.get('tabla');
+    if (params.has('centro')) return respuesta(await leerDetalleCentro(tabla, params.get('centro')));
+    if (params.has('principal')) return respuesta(await leerDetallePrincipal(tabla, params.get('principal')));
+    return respuesta(await leerTabla(tabla));
   } catch (error) {
     return respuestaError(error);
   }

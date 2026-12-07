@@ -46,6 +46,8 @@ La migración `003_destinos_2024.sql` toma exclusivamente la hoja `DESTINOS 2024
 
 ## Interfaz local
 
+Para contrastar los registros del aplicativo con las fichas departamentales, consulta el [Manual de validación con el Anexo 4](MANUAL_VALIDACION.md).
+
 Con PostgreSQL en ejecución, ejecuta estos comandos desde la carpeta del proyecto.
 
 ```powershell
@@ -72,10 +74,10 @@ Después de configurar el acceso, inicia o reinicia la app.
 npm.cmd run dev
 ```
 
-Abre `http://127.0.0.1:3000`. La app consulta la base indicada en `DATABASE_URL` con las migraciones del inventario y de los anexos hasta la 007.
+Abre `http://127.0.0.1:3000`. La app consulta la base indicada en `DATABASE_URL` con las migraciones hasta la 008. En una base que ya tiene la 007, ejecuta [la migración de vocaciones](db/migrations/008_destino_vocacion.sql) en una transacción para convertir los textos existentes en asignaciones del catálogo.
 
 - **Edición** permite elegir la entidad y su tabla de detalle. En Recursos se eligen por nombre el destino y el producto y se guardan juntos. En las fichas de destino, producto, centro de soporte y atractivo principal se pueden corregir los datos y sus relaciones. Los valores vacíos permanecen pendientes. Al crear un destino se requiere al menos un centro de soporte.
-- **Confirmación** muestra los destinos con sus productos y los productos con sus recursos. Los filtros **Sin producto** y **Sin recurso** muestran las asignaciones pendientes. La columna de meses con dato cuenta tanto los meses de visita como los que figuran fuera de temporada.
+- **Manual** muestra la guía para validar cada entidad con el Anexo 4. En **Edición**, el botón **Ver** de **Productos turísticos** en Destinos y el de **Recursos** en Productos permiten comprobar las relaciones.
 - **Catálogos de validación** permite consultar, filtrar y descargar los valores disponibles. La API acepta cambios únicamente en las entidades y los detalles habilitados para edición.
 
 ## Despliegue en Vercel

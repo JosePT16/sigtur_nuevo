@@ -2,7 +2,9 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { claveFiltro, coincideFiltros, opciones, tablas } from '../lib/tablas';
+import DetalleCentro from './detalle-centro';
+import DetallePrincipal from './detalle-principal';
+import { claveFiltro, coincideFiltros, columnaEditable, opciones, tablas } from '../lib/tablas';
 
 const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const vacio = { filas: [], catalogos: {} };
@@ -10,7 +12,6 @@ const altoFila = 42;
 const normal = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const pestanasVisibles = Object.entries(tablas).filter(([, item]) => !item.oculta);
 const pestanasEdicion = pestanasVisibles.filter(([, item]) => !item.verificacion && !item.catalogoVista && !item.entidad);
-const pestanasVerificacion = pestanasVisibles.filter(([, item]) => item.verificacion);
 const pestanasCatalogo = pestanasVisibles.filter(([, item]) => item.catalogoVista);
 
 async function api(url, config) {
@@ -43,6 +44,130 @@ function celdaExcel(campo, valor, catalogos) {
     return new Date(`${texto}T00:00:00Z`);
   }
   return texto;
+}
+
+function DialogoLista({ titulo, cerrar, children, amplio = false }) {
+  const dialogo = useRef(null);
+  useLayoutEffect(() => {
+    const panel = dialogo.current;
+    const activador = document.activeElement;
+    panel.showModal();
+    return () => {
+      panel.close();
+      if (activador instanceof HTMLElement && activador.isConnected) activador.focus({ preventScroll: true });
+    };
+  }, []);
+
+  return createPortal(<dialog ref={dialogo} className={`observation-dialog${amplio ? ' dialogo-amplio' : ''}`} aria-labelledby="titulo-lista-relacionada"
+    onCancel={e => { e.preventDefault(); cerrar(); }}>
+    <h2 id="titulo-lista-relacionada">{titulo}</h2>
+    {children}
+  </dialog>, document.body);
+}
+
+function ListaRelacionada({ fila, campo, cerrar }) {
+  const nombres = fila[campo.lista.datos];
+  return <DialogoLista titulo={`${campo.label} de ${fila.nombre}`} cerrar={cerrar}>
+    <div className="lista-relacionada">
+      <table aria-labelledby="titulo-lista-relacionada">
+        <thead><tr><th scope="col">{campo.lista.encabezado}</th></tr></thead>
+        <tbody>{nombres.length
+          ? nombres.map((nombre, indice) => <tr key={indice}><td>{nombre}</td></tr>)
+          : <tr><td>{campo.lista.vacia}</td></tr>}</tbody>
+      </table>
+    </div>
+    <div className="dialog-actions">
+      <button type="button" className="secondary" onClick={cerrar}>Cerrar</button>
+    </div>
+  </DialogoLista>;
+}
+
+function EditorDetalle({ fila, campo, id, guardar, guardando, cerrar, mensaje }) {
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState('');
+  const [intento, setIntento] = useState(0);
+  const principal = campo.detallePopup === 'principal';
+  useEffect(() => {
+    const solicitud = new AbortController();
+    setError('');
+    const params = new URLSearchParams({ tabla: campo.key, [campo.detallePopup]: id });
+    api('/api/tabla?' + params, { signal: solicitud.signal })
+      .then(datos => { if (!solicitud.signal.aborted) setDatos(datos); })
+      .catch(e => { if (!solicitud.signal.aborted) setError(e.message); });
+    return () => solicitud.abort();
+  }, [id, campo, intento]);
+
+  const props = { id, accion: campo.key, datos, guardar, cerrar, guardando };
+  return <DialogoLista titulo={`${campo.label} de ${fila.nombre}`} amplio={principal} cerrar={() => { if (!guardando) cerrar(); }}>
+    {mensaje?.error && <p role="alert" className="form-error">{mensaje.texto}</p>}
+    {datos ? (principal ? <DetallePrincipal {...props} EditorCampo={Editor} /> : <DetalleCentro {...props} />) : <>
+      {error ? <p role="alert" className="form-error">{error} <button type="button" className="secondary"
+        onClick={() => setIntento(i => i + 1)}>Reintentar</button></p> : <p role="status">Cargando detalle…</p>}
+      <div className="dialog-actions"><button type="button" className="secondary" onClick={cerrar}>Cancelar</button></div>
+    </>}
+  </DialogoLista>;
+}
+
+const estadosVisita = [[1, 'Mes de visita'], [0, 'Fuera de temporada'], [null, 'Sin dato']];
+const listasDeAsignacion = {
+  actividades: { ids: 'ids_actividades', singular: 'Actividad', encabezado: 'Actividad turística principal',
+    titulo: 'Actividades asignadas', vacia: 'Sin actividades asignadas.' },
+  vocaciones: { ids: 'ids_vocaciones', singular: 'Vocación', encabezado: 'Vocación turística',
+    titulo: 'Vocaciones asignadas', vacia: 'Sin vocaciones asignadas.' },
+};
+
+function EditorLista({ id, fila, campo, catalogos, cerrar, guardar, guardando, mensaje }) {
+  const accion = campo.editorLista;
+  const lista = listasDeAsignacion[accion];
+  const opciones = lista ? catalogos[accion] : catalogos.meses;
+  const originales = Object.fromEntries(opciones.map(({ valor }) => [valor, lista
+    ? fila[lista.ids].includes(String(valor)) : fila.meses_visita[Number(valor) - 1]]));
+  const [valores, setValores] = useState(originales);
+  const [elegida, setElegida] = useState('');
+  const cambiar = (clave, valor) => setValores(actual => ({ ...actual, [clave]: valor }));
+  const cambios = Object.entries(valores).filter(([clave, valor]) => valor !== originales[clave])
+    .map(([clave, valor]) => ({ clave, valor, anterior: originales[clave] }));
+  const asignadas = lista ? opciones.filter(a => valores[a.valor]) : [];
+  return <DialogoLista titulo={`${campo.label} de ${fila.nombre}`} cerrar={() => { if (!guardando) cerrar(); }}>
+    {mensaje?.error && <p role="alert" className="form-error">{mensaje.texto}</p>}
+    {lista && <div className="agregar-asignacion">
+      <select aria-label={`${lista.singular} del catálogo`} value={elegida} disabled={guardando} onChange={e => setElegida(e.target.value)}>
+        <option value="">Seleccionar {lista.singular.toLowerCase()}…</option>
+        {opciones.filter(a => !valores[a.valor]).map(a => <option key={a.valor} value={a.valor}>{a.etiqueta}</option>)}
+      </select>
+      <button type="button" className="secondary" disabled={guardando || !elegida}
+        onClick={() => { cambiar(elegida, true); setElegida(''); }}>Agregar</button>
+    </div>}
+    <div className="lista-relacionada">
+      {lista ? <table aria-label={lista.titulo} className="tabla-asignaciones">
+        <thead><tr><th scope="col">{lista.encabezado}</th><th scope="col" data-editable>Acción</th></tr></thead>
+        <tbody>{asignadas.length ? asignadas.map(a => <tr key={a.valor}>
+          <td>{a.etiqueta}</td><td data-editable><button type="button" className="secondary" disabled={guardando}
+            aria-label={`Quitar ${a.etiqueta}`} onClick={() => cambiar(a.valor, false)}>Quitar</button></td>
+        </tr>) : <tr><td colSpan={2}>{lista.vacia}</td></tr>}</tbody>
+      </table> : <table aria-label="Calendario de visita" className="temporada-producto">
+        <thead><tr><th scope="col">Mes</th>{estadosVisita.map(([v, texto]) => <th key={texto} scope="col" data-editable>{texto}</th>)}</tr></thead>
+        <tbody>{opciones.map(m => <tr key={m.valor}>
+          <th scope="row">{m.etiqueta}</th>
+          {estadosVisita.map(([v, texto]) => <td key={texto} data-editable><label>
+            <input type="radio" name={`visita-${m.valor}`} aria-label={`${m.etiqueta}, ${texto}`}
+              checked={valores[m.valor] === v} disabled={guardando} onChange={() => cambiar(m.valor, v)} />
+          </label></td>)}
+        </tr>)}</tbody>
+      </table>}
+    </div>
+    {!lista && Object.values(valores).includes(null) && <button type="button" className="secondary completar-meses"
+      disabled={guardando} onClick={() => setValores(Object.fromEntries(Object.entries(valores).map(([mes, v]) => [mes, v ?? 0])))}>
+      Marcar meses sin dato como fuera de temporada
+    </button>}
+    <div className="dialog-actions">
+      <button type="button" className="secondary" disabled={guardando} onClick={cerrar}>Cancelar</button>
+      <button type="button" className="primary" disabled={guardando || !cambios.length}
+        onClick={() => guardar(id, cambios, undefined, undefined, accion)}>
+        {guardando ? 'Guardando…' : 'Guardar cambios'}
+      </button>
+    </div>
+  </DialogoLista>;
 }
 
 function FiltroColumna({ campo, ancla, valores, filtro, cerrar, aplicar }) {
@@ -139,9 +264,15 @@ function Editor({ campo, valor, fila, catalogos, cambiar, enfoque = false, crean
     onChange={e => cambiar(e.target.value)} />;
 }
 
-function CeldaEnEdicion({ campo, fila, catalogos, valor, cambiar, guardar, cancelar }) {
+function CeldaEnEdicion({ campo, fila, catalogos, valor, cambiar, guardar, acciones }) {
   return <div className="cell-editor" onKeyDown={e => {
-    if (e.key === 'Escape') { e.stopPropagation(); cancelar(); }
+    if (e.key === 'Tab' && !e.shiftKey) {
+      const controles = e.currentTarget.querySelectorAll('input, select, textarea');
+      if (e.target === controles[controles.length - 1]) {
+        e.preventDefault();
+        acciones.current?.querySelector('button')?.focus();
+      }
+    }
     if (e.key === 'Enter' && !['SELECT', 'TEXTAREA'].includes(e.target.tagName) && e.target.type !== 'search') {
       e.preventDefault(); guardar();
     }
@@ -156,8 +287,8 @@ function CeldaNueva({ campo, fila, catalogos, cambiar }) {
     valor={fila[campo.key]} cambiar={valor => cambiar(campo.key, valor)} />;
 }
 
-function GrupoPestanas({ titulo, pestanas, activa, ocupado, elegir, verificacion = false }) {
-  return <div className={`tab-group${verificacion ? ' verification-group' : ''}`}>
+function GrupoPestanas({ titulo, pestanas, activa, ocupado, elegir }) {
+  return <div className="tab-group">
     <p className="tab-group-label">{titulo}</p>
     <nav className="tabs" aria-label={titulo}>
       {pestanas.map(([key, item]) => <button key={key} type="button" disabled={ocupado}
@@ -253,8 +384,9 @@ function FilasContinuas({ filas, columnas, cuadricula, editandoEnLinea, children
     {espacio(filas.length - hasta)}</>;
 }
 
-export default function Inventario() {
+export default function Inventario({ manual }) {
   const [tabla, setTabla] = useState('recursos');
+  const [manualAbierto, setManualAbierto] = useState(false);
   const [region, setRegion] = useState('');
   const [estado, setEstado] = useState('cargando');
   const [datos, setDatos] = useState(vacio);
@@ -268,19 +400,24 @@ export default function Inventario() {
   const [menu, setMenu] = useState(null);
   const [edicion, setEdicion] = useState(null);
   const [observacion, setObservacion] = useState(null);
+  const [listaAbierta, setListaAbierta] = useState(null);
+  const Popup = listaAbierta?.campo.detallePopup ? EditorDetalle : listaAbierta?.campo.editorLista ? EditorLista : ListaRelacionada;
   const [borrador, setBorrador] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [exportando, setExportando] = useState(false);
   const solicitud = useRef(0);
   const cuadricula = useRef(null);
+  const celdaActiva = useRef(null);
+  const accionesCelda = useRef(null);
+  const editandoCelda = edicion !== null;
   const tablaActual = tablas[tabla];
-  const soloLectura = tablaActual.campos.every(campo => campo.lectura);
-  const seccion = tablaActual.catalogoVista ? 'catalogos' : tablaActual.verificacion ? 'confirmacion' : 'edicion';
+  const soloLectura = !tablaActual.campos.some(columnaEditable);
+  const seccionTabla = tablaActual.catalogoVista ? 'catalogos' : 'edicion';
+  const seccion = manualAbierto ? 'manual' : seccionTabla;
   const entidad = tablaActual.entidad || tabla;
   const detalles = pestanasVisibles.filter(([, item]) => item.entidad === entidad);
   const propietario = tablaActual.entidad && tablaActual.campos[0];
-  const campoPendiente = tabla === 'recursos' ? 'id_producto' : tablaActual.pendiente;
   const usaFormulario = tabla === 'recursos' || tabla === 'principales' || !!tablaActual.entidad;
 
   async function cargar(nombre, inicial = false) {
@@ -300,6 +437,32 @@ export default function Inventario() {
 
   useEffect(() => { cargar(tabla, true); }, [tabla]);
 
+  useEffect(() => {
+    if (!editandoCelda || guardando) return;
+    function cancelarFuera(e) {
+      if (celdaActiva.current?.contains(e.target) || accionesCelda.current?.contains(e.target)) return;
+      setEdicion(null);
+    }
+    function cancelarConEscape(e) {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault();
+      const celda = celdaActiva.current;
+      setEdicion(null);
+      requestAnimationFrame(() => celda?.querySelector('.edit-cell')?.focus({ preventScroll: true }));
+    }
+    // Esperar al clic completo permite activar otra celda aunque al cerrar cambie la altura de la barra.
+    document.addEventListener('click', cancelarFuera, true);
+    document.addEventListener('input', cancelarFuera, true);
+    document.addEventListener('keydown', cancelarConEscape, true);
+    document.addEventListener('keyup', cancelarConEscape, true);
+    return () => {
+      document.removeEventListener('click', cancelarFuera, true);
+      document.removeEventListener('input', cancelarFuera, true);
+      document.removeEventListener('keydown', cancelarConEscape, true);
+      document.removeEventListener('keyup', cancelarConEscape, true);
+    };
+  }, [editandoCelda, guardando]);
+
   useLayoutEffect(() => {
     if (cuadricula.current) cuadricula.current.scrollTop = 0;
   }, [tabla, region, busqueda, pendientes, orden, filtros, foco]);
@@ -314,6 +477,7 @@ export default function Inventario() {
     if (!propietario) return [];
     const opciones = datos.catalogos[propietario.catalogo] || [];
     if (!region) return opciones;
+    if (propietario.catalogo === 'destinos') return opciones.filter(d => d.codigos_region.includes(region));
     const usados = new Set(filasRegion.map(fila => fila[propietario.key]));
     return opciones.filter(item => usados.has(item.valor));
   }, [propietario, region, datos.catalogos, filasRegion]);
@@ -341,15 +505,25 @@ export default function Inventario() {
       return campo.key === 'codigo_distrito' ? `${dato} ${catalogos.distritos?.get(fila.codigo_distrito)?.detalle || ''}` : dato;
     };
     return filasRegion.filter(fila => (!propietario || !foco || String(fila[propietario.key]) === foco) &&
-      (!pendientes || fila[campoPendiente] == null) && coincideFiltros(fila, filtros) &&
+      (!pendientes || fila.id_producto == null) && coincideFiltros(fila, filtros) &&
       (!criterio || campos.some(campo => normal(valor(campo, fila)).includes(criterio))))
       .sort((a, b) => collator.compare(valor(campoOrden, a), valor(campoOrden, b)) * (orden.inverso ? -1 : 1));
-  }, [filasRegion, tablaActual, catalogos, pendientes, campoPendiente, propietario, foco, busqueda, orden, filtros]);
-  const ocupado = guardando || saliendo || !!edicion || !!borrador || !!observacion;
+  }, [filasRegion, tablaActual, catalogos, pendientes, propietario, foco, busqueda, orden, filtros]);
+  const ocupado = guardando || saliendo || !!borrador || !!observacion;
   const numeroFiltros = Object.keys(filtros).length;
   const recuento = filas.length === datos.filas.length
     ? `${filas.length} ${filas.length === 1 ? 'fila' : 'filas'}`
     : `${filas.length} de ${datos.filas.length} filas`;
+
+  function elegirSeccion(nombre) {
+    if (nombre === seccion) return;
+    setMenu(null);
+    setEdicion(null);
+    setManualAbierto(nombre === 'manual');
+    if (nombre !== 'manual' && nombre !== seccionTabla) {
+      elegirTabla(nombre === 'catalogos' ? 'catalogo_regiones' : 'recursos');
+    }
+  }
 
   function elegirTabla(nombre) {
     if (nombre === tabla || guardando) return;
@@ -425,6 +599,7 @@ export default function Inventario() {
       setEdicion(null);
       setBorrador(null);
       setObservacion(null);
+      setListaAbierta(null);
       setMensaje({ error: false, texto: accion === 'quitar' ? 'Observación retirada.' : id == null ? 'Fila agregada.' : 'Cambio guardado.' });
       await cargar(tabla);
     } catch (error) {
@@ -461,10 +636,9 @@ export default function Inventario() {
     </header>
     <main>
       <nav className="section-nav" aria-label="Secciones del inventario">
-        {[['edicion', 'Edición', 'recursos'], ['confirmacion', 'Confirmación', 'destinos_productos'],
-          ['catalogos', 'Catálogos de validación', 'catalogo_regiones']].map(([key, titulo, inicio]) =>
+        {[['edicion', 'Edición'], ['manual', 'Manual'], ['catalogos', 'Catálogos de validación']].map(([key, titulo]) =>
           <button key={key} type="button" disabled={ocupado} aria-current={seccion === key ? 'page' : undefined}
-            onClick={() => { if (key !== seccion) elegirTabla(inicio); }}>{titulo}</button>)}
+            onClick={() => elegirSeccion(key)}>{titulo}</button>)}
       </nav>
       {seccion === 'edicion' && <div className="table-navigation">
         <GrupoPestanas titulo="Entidad" pestanas={pestanasEdicion} activa={entidad} ocupado={ocupado} elegir={elegirTabla} />
@@ -483,14 +657,12 @@ export default function Inventario() {
           </select>
         </label>}
       </div>}
-      {seccion === 'confirmacion' && <div className="table-navigation"><GrupoPestanas titulo="Relaciones"
-        pestanas={pestanasVerificacion} activa={tabla} ocupado={ocupado} elegir={elegirTabla} /></div>}
       {seccion === 'catalogos' && <div className="table-navigation"><label>Catálogo
         <select aria-label="Catálogo" disabled={ocupado} value={tabla} onChange={e => elegirTabla(e.target.value)}>
           {pestanasCatalogo.map(([key, item]) => <option key={key} value={key}>{item.titulo}</option>)}
         </select>
       </label></div>}
-      <section aria-labelledby="titulo-tabla">
+      {manualAbierto ? manual : <section aria-labelledby="titulo-tabla">
         <div className="heading">
           <div>
             <h1 id="titulo-tabla">{tablaActual.titulo}</h1>
@@ -518,13 +690,13 @@ export default function Inventario() {
               <input type="search" aria-label="Buscar registros" placeholder="Buscar en la tabla…" value={busqueda}
                 disabled={ocupado} onChange={e => setBusqueda(e.target.value)} />
             </label>
-            {campoPendiente && <button type="button" className="secondary" aria-pressed={pendientes} disabled={ocupado}
-              onClick={() => setPendientes(!pendientes)}>{campoPendiente === 'recurso' ? 'Sin recurso' : 'Sin producto'}</button>}
+            {tabla === 'recursos' && <button type="button" className="secondary" aria-pressed={pendientes} disabled={ocupado}
+              onClick={() => setPendientes(!pendientes)}>Sin producto</button>}
             <button type="button" className="secondary" disabled={ocupado || estado === 'cargando'}
               onClick={() => { setMensaje(null); cargar(tabla, true); }}>Actualizar</button>
             {numeroFiltros > 0 && <button type="button" className="secondary" disabled={ocupado}
               onClick={() => setFiltros({})}>Quitar filtros de columna ({numeroFiltros})</button>}
-            {edicion && <div className="row-actions">
+            {edicion && <div ref={accionesCelda} className="row-actions">
               <button type="button" className="primary" disabled={guardando} onClick={guardarCelda}>
                 {guardando ? 'Guardando…' : 'Guardar celda'}
               </button>
@@ -554,10 +726,12 @@ export default function Inventario() {
             <table aria-label={tablaActual.titulo} aria-rowcount={filas.length + (borrador ? 2 : 1)}
               style={{ width: `${visibles.reduce((ancho, campo) => ancho + campo.ancho, 0)}px` }}>
               <colgroup>{visibles.map(campo => <col key={campo.key} style={{ width: `${campo.ancho}px` }} />)}</colgroup>
-              <thead><tr>{visibles.map(campo => <th key={campo.key} scope="col" aria-sort={orden.campo === campo.key
+              <thead><tr>{visibles.map(campo => <th key={campo.key} scope="col" data-editable={columnaEditable(campo) || undefined}
+                aria-description={columnaEditable(campo) ? 'Columna editable' : undefined} aria-sort={orden.campo === campo.key
                 ? orden.inverso ? 'descending' : 'ascending' : 'none'}>
                 <button type="button" className="sort-column" disabled={ocupado}
                   onClick={() => setOrden({ campo: campo.key, inverso: orden.campo === campo.key && !orden.inverso })}>
+                  {columnaEditable(campo) && <span className="marca-editable" aria-hidden="true">✎</span>}
                   {campo.label}{orden.campo === campo.key && <span className="sort" aria-hidden="true">{orden.inverso ? 'Z–A' : 'A–Z'}</span>}
                 </button>
                 <button type="button" className="filter-column" aria-label={`Filtrar por ${campo.label.toLowerCase()}`}
@@ -570,19 +744,27 @@ export default function Inventario() {
               <tbody>
                 {borrador && <tr className="draft" key="nueva" onKeyDown={e => {
                   if (e.key === 'Escape' && !guardando) setBorrador(null);
-                }}>{visibles.map(campo => <td key={campo.key}>
+                }}>{visibles.map(campo => <td key={campo.key} data-editable={!campo.lectura || campo.crear || undefined}>
                   <CeldaNueva campo={campo} fila={borrador} catalogos={datos.catalogos} cambiar={cambiarBorrador} />
                 </td>)}</tr>}
                 <FilasContinuas filas={filas} columnas={visibles.length} cuadricula={cuadricula} editandoEnLinea={!!edicion || !!borrador}>
                   {(fila, indice) => <tr key={fila[tablaActual.pk]} aria-rowindex={indice + (borrador ? 3 : 2)}>{visibles.map(campo => {
                   const id = fila[tablaActual.pk];
+                  if (campo.lista || campo.editorLista || campo.detallePopup) {
+                    const accion = campo.lista || campo.detallePopup ? 'Ver' : 'Editar';
+                    return <td key={campo.key} data-editable={columnaEditable(campo) || undefined}><button type="button" className="secondary ver-lista"
+                      aria-label={`${accion} ${campo.label.toLowerCase()} de ${fila.nombre}`} aria-haspopup="dialog"
+                      disabled={ocupado} onClick={() => { setMensaje(null); setListaAbierta({ fila, campo }); }}>{accion}</button>
+                      {campo.detallePopup && <span className="resumen-centro">{fila[campo.key]}</span>}</td>;
+                  }
                   const valor = mostrar(campo, fila[campo.key], catalogos);
                   const editando = edicion?.id === id && edicion?.campo === campo.key;
                   const etiqueta = campo.key === 'es_principal' && fila[campo.key]
                     ? <span className="principal">Sí</span> : valor || <span className="empty">—</span>;
-                  return <td key={campo.key} className={`${campo.key === 'nombre' ? 'name-cell' : ''} ${editando ? 'editing' : ''}`}>
+                  return <td key={campo.key} ref={editando ? celdaActiva : null} data-editable={columnaEditable(campo) || undefined}
+                    className={`${campo.key === 'nombre' ? 'name-cell' : ''} ${editando ? 'editing' : ''}`}>
                     {editando ? <CeldaEnEdicion campo={campo} fila={fila} catalogos={datos.catalogos} valor={edicion.valor}
-                      cancelar={() => { if (!guardando) setEdicion(null); }}
+                      acciones={accionesCelda}
                       cambiar={valor => setEdicion(actual => ({ ...actual, valor }))} guardar={guardarCelda} /> : campo.lectura ?
                       <span className="static-cell" title={valor}>{etiqueta}</span> :
                       <button type="button" className="edit-cell" disabled={ocupado} title={valor || 'Editar celda'}
@@ -601,12 +783,14 @@ export default function Inventario() {
             </table>
           </div>
           <footer className="grid-footer">
-            <span>{soloLectura ? 'Solo lectura' : 'Selecciona una celda para editar.'}</span>
+            <span>{soloLectura ? 'Solo lectura' : <><span className="marca-editable" aria-hidden="true">✎</span>Las columnas en rojo claro se pueden editar.</>}</span>
             {estado === 'conectado' && <span aria-live="polite">{recuento}</span>}
           </footer>
         </div>
-      </section>
+      </section>}
     </main>
+    {listaAbierta && <Popup {...listaAbierta} id={listaAbierta.fila[tablaActual.pk]} catalogos={datos.catalogos}
+      guardar={guardar} guardando={guardando} mensaje={mensaje} cerrar={() => setListaAbierta(null)} />}
     {menu && <FiltroColumna campo={menu.campo} ancla={menu.ancla} valores={opcionesFiltro}
       filtro={filtros[menu.campo.key]} cerrar={() => setMenu(null)} aplicar={aplicarFiltro} />}
     {observacion && <FormularioObservacion tabla={tabla} original={observacion.fila} inicial={observacion.inicial} catalogos={datos.catalogos}
