@@ -11,9 +11,9 @@ function Referencia({ href, children }) {
   return <a href={href}>{children}</a>;
 }
 
-export default async function Manual() {
+export default async function Instrucciones() {
   const contenido = await readFile(path.join(process.cwd(), 'MANUAL_VALIDACION.md'), 'utf8');
-  return <article className="manual-validacion" aria-label="Manual de validación">
+  return <article className="manual-validacion" aria-label="Instrucciones de validación">
     <Markdown remarkPlugins={[remarkGfm]} components={{ a: Referencia }}>{contenido}</Markdown>
   </article>;
 }

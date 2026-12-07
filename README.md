@@ -46,7 +46,7 @@ La migración `003_destinos_2024.sql` toma exclusivamente la hoja `DESTINOS 2024
 
 ## Interfaz local
 
-Para contrastar los registros del aplicativo con las fichas departamentales, consulta el [Manual de validación con el Anexo 4](MANUAL_VALIDACION.md).
+Consulta las [instrucciones de validación por región](MANUAL_VALIDACION.md) para contrastar los registros con las fichas departamentales.
 
 Con PostgreSQL en ejecución, ejecuta estos comandos desde la carpeta del proyecto.
 
@@ -74,11 +74,12 @@ Después de configurar el acceso, inicia o reinicia la app.
 npm.cmd run dev
 ```
 
-Abre `http://127.0.0.1:3000`. La app consulta la base indicada en `DATABASE_URL` con las migraciones hasta la 008. En una base que ya tiene la 007, ejecuta [la migración de vocaciones](db/migrations/008_destino_vocacion.sql) en una transacción para convertir los textos existentes en asignaciones del catálogo.
+Abre `http://127.0.0.1:3000`. La app consulta la base indicada en `DATABASE_URL` con las migraciones hasta la 010. Para actualizar desde la 007, ejecuta primero [la migración de vocaciones](db/migrations/008_destino_vocacion.sql) en una transacción. Luego aplica [la migración 009](db/migrations/009_retirar_total_visitantes.sql), que retira el total de visitantes del atractivo principal. Las mediciones por año y tipo de visitante se consultan en **Flujo de visitantes**. Por último, ejecuta [la migración 010](db/migrations/010_validado_entidades.sql) en una transacción para habilitar la casilla **Validado**.
 
-- **Edición** permite elegir la entidad y su tabla de detalle. En Recursos se eligen por nombre el destino y el producto y se guardan juntos. En las fichas de destino, producto, centro de soporte y atractivo principal se pueden corregir los datos y sus relaciones. Los valores vacíos permanecen pendientes. Al crear un destino se requiere al menos un centro de soporte.
-- **Manual** muestra la guía para validar cada entidad con el Anexo 4. En **Edición**, el botón **Ver** de **Productos turísticos** en Destinos y el de **Recursos** en Productos permiten comprobar las relaciones.
-- **Catálogos de validación** permite consultar, filtrar y descargar los valores disponibles. La API acepta cambios únicamente en las entidades y los detalles habilitados para edición.
+- **Edición** permite elegir la entidad. Para volver a mostrar el selector **Tabla**, descomenta la línea JSX de `<SelectorTabla` en [app/inventario.jsx](app/inventario.jsx). En Recursos se eligen por nombre el destino y el producto y se guardan juntos. En las fichas de destino, producto, centro de soporte y atractivo principal se pueden corregir los datos y sus relaciones. Los valores vacíos permanecen pendientes. Al crear un destino se requiere al menos un centro de soporte.
+- **Avance** muestra los conteos regionales y el estado de cada destino, producto, centro de soporte y atractivo principal. Lee la marca guardada en cada registro. La vista permite filtrar por región, tabla y estado.
+- **Instrucciones** explica cómo revisar por región con los PDF del Anexo 2 y del Anexo 4, interpretar la leyenda de colores y dar seguimiento al trabajo en **Avance**.
+- Para mostrar **Catálogos de validación** en la navegación, descomenta la línea `['catalogos', 'Catálogos de validación'],` en [app/inventario.jsx](app/inventario.jsx). La sección permite consultar y filtrar los valores disponibles. El botón **Descargar Excel** se puede habilitar con `descargaExcelHabilitada` en el mismo archivo.
 
 ## Despliegue en Vercel
 

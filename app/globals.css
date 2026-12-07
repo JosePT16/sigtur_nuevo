@@ -6,9 +6,13 @@
   --green: #086147;
   --accent: #dff2e9;
   --field: #f5faf7;
+  --consulta: #eaf5ed;
+  --consulta-heading: #d4eada;
   --editable: #fff0ee;
   --editable-heading: #f8d6d2;
   --editable-hover: #f9e1de;
+  --asignacion: #fff6cc;
+  --asignacion-heading: #f6e397;
   font-family: 'Segoe UI', Arial, sans-serif;
 }
 
@@ -280,6 +284,20 @@ th { position: sticky; top: 0; z-index: 2; color: #335149; background: #eaf3ed; 
 .sort-column { font-weight: 650; min-height: 36px; padding-block: 8px; }
 .sort-column:not(:disabled):hover { background: #deeee4; }
 .sort { color: #547166; margin-left: 7px; font-size: .8rem; }
+.controles-columna { display: flex; align-items: flex-start; gap: 2px; }
+.fuente-columna { display: inline-flex; }
+.fuente-columna button {
+  width: 24px; height: 24px; padding: 0; border: 1px solid currentColor; border-radius: 50%;
+  background: white; color: #35594c; font: bold 1rem Georgia, serif; cursor: help;
+}
+.fuente-columna button:hover, .fuente-columna button:focus-visible { color: white; background: var(--green); }
+.fuente-ayuda {
+  position: fixed; inset: auto; margin: 0; width: min(40ch, calc(100vw - 16px)); padding: 10px 13px;
+  color: var(--ink); background: white; border: 1px solid #a8bdb2; border-radius: 8px;
+  box-shadow: 0 4px 18px #18302a22; font-size: .875rem; line-height: 1.45; font-weight: 400; text-align: left;
+}
+.fuente-ayuda > span { display: block; }
+.fuente-ayuda > span + span { margin-top: 6px; }
 .filter-column {
   display: block;
   margin: 0 6px 7px;
@@ -366,6 +384,8 @@ tbody tr:hover td { background: #f1f8f3; }
 .edit-cell { min-height: 41px; }
 .edit-cell:not(:disabled):hover { background: #e1f3e8; }
 .edit-cell:focus-visible { outline-offset: -2px; }
+.casilla-validacion { display: grid; place-items: center; min-height: 41px; cursor: pointer; }
+.casilla-validacion input { width: 18px; height: 18px; accent-color: var(--green); }
 .name-cell { font-weight: 600; }
 .empty { color: #74867e; }
 .principal { display: inline-block; padding: 2px 8px; color: #0b5b41; background: #d8efe1; border-radius: 12px; }
@@ -401,6 +421,12 @@ tbody tr:nth-child(even) td[data-editable] { background: var(--editable); }
 tbody tr:hover td[data-editable],
 [data-editable] :is(.edit-cell, .sort-column):not(:disabled):hover { background: var(--editable-hover); }
 .marca-editable { margin-right: .35em; color: #803f39; }
+th[data-asignacion] { background: var(--asignacion-heading); color: var(--ink); }
+tbody tr td[data-asignacion], tbody tr.draft td[data-asignacion],
+tbody tr:nth-child(even) td[data-asignacion] { background: var(--asignacion); }
+tbody tr:hover td[data-asignacion], [data-asignacion] .sort-column:not(:disabled):hover { background: #faeab0; }
+.aviso-asignacion { padding: 9px 12px; background: var(--asignacion); border-radius: 6px; }
+.nota-asignacion { margin: 12px 14px 0; font-size: .875rem; }
 .empty-state { padding: 35px 15px; text-align: left; height: 150px; color: var(--muted); }
 .empty-state > * { vertical-align: middle; margin-left: 10px; }
 .grid-footer {
@@ -418,6 +444,33 @@ tbody tr:hover td[data-editable],
 .section-nav button { background: transparent; color: var(--muted); border: 0; border-bottom: 3px solid transparent;
   padding: 9px 6px; font-weight: 650; }
 .section-nav button[aria-current] { border-color: var(--green); color: var(--green); }
+.leyenda-columnas {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px 18px;
+  margin: 12px 0; color: var(--muted); font-size: .85rem;
+}
+.leyenda-columnas strong, .leyenda-columnas b { color: var(--ink); }
+.leyenda-columnas i {
+  display: inline-block; width: 13px; height: 13px; margin-right: 5px;
+  border: 1px solid #0003; border-radius: 3px; vertical-align: -2px;
+}
+.muestra-verde { background: var(--consulta-heading); }
+.muestra-roja { background: var(--editable-heading); }
+.muestra-amarilla { background: var(--asignacion-heading); }
+:where(.scroll-grid, .lista-relacionada) th:not([data-editable], [data-asignacion], [data-validacion]) { background: var(--consulta-heading); }
+:where(.scroll-grid, .lista-relacionada) tbody tr:not(.espacio-scroll) td:not([data-editable], [data-asignacion], [data-validacion], [colspan]) {
+  background: var(--consulta);
+}
+.scroll-grid th[data-validacion], .scroll-grid td[data-validacion] { background: white; }
+.resumen-avance { padding: 14px; border-top: 1px solid var(--line); }
+.resumen-avance h2, .titulo-detalle-avance { margin: 0; font-size: 1.05rem; }
+.resumen-avance p { margin: 6px 0 12px; }
+.resumen-avance ul {
+  list-style: none; padding: 0; margin: 0; display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+}
+.resumen-avance li { padding: 9px 12px; border: 1px solid var(--line); border-radius: 7px; }
+.resumen-avance li span { display: block; margin-top: 4px; color: var(--muted); font-size: .9rem; }
+.titulo-detalle-avance { padding: 6px 14px 12px; }
 .manual-validacion {
   max-width: 90ch;
   margin: 20px auto;
