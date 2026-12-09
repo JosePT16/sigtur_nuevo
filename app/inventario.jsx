@@ -11,6 +11,8 @@ const vacio = { filas: [], catalogos: {} };
 const tablaInicial = 'destinos';
 const descargaExcelHabilitada = false;
 const altoFila = 42;
+const filasPorBloque = 32;
+const bordeLectura = panel => panel.getBoundingClientRect().top + panel.clientTop + panel.querySelector('thead').offsetHeight;
 const normal = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const pestanasVisibles = Object.entries(tablas).filter(([, item]) => !item.oculta);
 const pestanasEdicion = pestanasVisibles.filter(([, item]) => !item.verificacion && !item.catalogoVista && !item.entidad);
@@ -436,31 +438,42 @@ function FormularioObservacion({ tabla, original, inicial, catalogos, guardando,
   </dialog>, document.body);
 }
 
-// La barra representa todas las filas. Solo las cercanas al área visible necesitan celdas en el DOM.
-function FilasContinuas({ filas, columnas, cuadricula, editandoEnLinea, children }) {
+// Cada bloque fuera de pantalla conserva su altura al sustituir sus filas por un espaciador.
+function FilasContinuas({ filas, columnas, cuadricula, ajustarTexto, editandoEnLinea, children }) {
   const virtual = filas.length > 150 && !editandoEnLinea;
-  const [ventana, setVentana] = useState({ desde: 0, hasta: 40 });
+  const [visibles, setVisibles] = useState(() => new Set([0]));
+  const alturas = useMemo(() => new Map(), [filas, columnas, ajustarTexto]);
   useLayoutEffect(() => {
     if (!virtual) return;
     const panel = cuadricula.current;
-    function medir() {
-      const desde = Math.max(0, Math.floor(panel.scrollTop / altoFila) - 12);
-      const hasta = Math.ceil((panel.scrollTop + panel.clientHeight) / altoFila) + 12;
-      setVentana(v => v.desde === desde && v.hasta === hasta ? v : { desde, hasta });
-    }
-    medir();
-    const observador = new ResizeObserver(medir);
-    observador.observe(panel);
-    panel.addEventListener('scroll', medir, { passive: true });
-    return () => { observador.disconnect(); panel.removeEventListener('scroll', medir); };
-  }, [virtual, cuadricula, filas]);
-  const desde = virtual ? Math.min(ventana.desde, filas.length) : 0;
-  const hasta = virtual ? Math.min(ventana.hasta, filas.length) : filas.length;
-  const espacio = cantidad => cantidad > 0 && <tr aria-hidden="true" className="espacio-scroll">
-    <td colSpan={columnas} style={{ height: cantidad * altoFila }} />
-  </tr>;
-  return <>{espacio(desde)}{filas.slice(desde, hasta).map((fila, i) => children(fila, desde + i))}
-    {espacio(filas.length - hasta)}</>;
+    const observador = new IntersectionObserver(entradas => {
+      for (const entrada of entradas) {
+        if (!entrada.isIntersecting && entrada.target.firstElementChild?.hasAttribute('aria-rowindex')) {
+          alturas.set(Number(entrada.target.dataset.desde), entrada.boundingClientRect.height);
+        }
+      }
+      setVisibles(actual => {
+        const nuevos = new Set(actual);
+        for (const entrada of entradas) {
+          const desde = Number(entrada.target.dataset.desde);
+          if (entrada.isIntersecting) nuevos.add(desde);
+          else nuevos.delete(desde);
+        }
+        return nuevos;
+      });
+    }, { root: panel, rootMargin: '500px 0px' });
+    panel.querySelectorAll('tbody[data-desde]').forEach(bloque => observador.observe(bloque));
+    return () => observador.disconnect();
+  }, [virtual, cuadricula, alturas]);
+  if (!virtual) return <tbody>{filas.map(children)}</tbody>;
+  return Array.from({ length: Math.ceil(filas.length / filasPorBloque) }, (_, bloque) => {
+    const desde = bloque * filasPorBloque;
+    const hasta = Math.min(desde + filasPorBloque, filas.length);
+    return <tbody key={desde} data-desde={desde}>{visibles.has(desde)
+      ? filas.slice(desde, hasta).map((fila, i) => children(fila, desde + i))
+      : <tr aria-hidden="true" className="espacio-scroll"><td colSpan={columnas}
+        style={{ height: alturas.get(desde) ?? (hasta - desde) * altoFila }} /></tr>}</tbody>;
+  });
 }
 
 export default function Inventario({ instrucciones }) {
@@ -475,6 +488,7 @@ export default function Inventario({ instrucciones }) {
   const [pendientes, setPendientes] = useState(false);
   const [orden, setOrden] = useState({ campo: 'nombre', inverso: false });
   const [ocultas, setOcultas] = useState({});
+  const [ajustarTexto, setAjustarTexto] = useState(false);
   const [filtros, setFiltros] = useState({});
   const [foco, setFoco] = useState('');
   const [menu, setMenu] = useState(null);
@@ -489,6 +503,7 @@ export default function Inventario({ instrucciones }) {
   const [exportando, setExportando] = useState(false);
   const solicitud = useRef(0);
   const cuadricula = useRef(null);
+  const anclaLectura = useRef(null);
   const celdaActiva = useRef(null);
   const accionesCelda = useRef(null);
   const editandoCelda = edicion !== null;
@@ -546,6 +561,24 @@ export default function Inventario({ instrucciones }) {
   useLayoutEffect(() => {
     if (cuadricula.current) cuadricula.current.scrollTop = 0;
   }, [tabla, region, busqueda, pendientes, orden, filtros, foco]);
+
+  function alternarAjusteTexto() {
+    const panel = cuadricula.current;
+    const borde = bordeLectura(panel);
+    const fila = Array.from(panel.querySelectorAll('tr[aria-rowindex]')).find(tr => tr.getBoundingClientRect().bottom > borde);
+    if (fila) anclaLectura.current = { fila, desplazamiento: Math.max(0, borde - fila.getBoundingClientRect().top) };
+    setAjustarTexto(actual => !actual);
+  }
+
+  useLayoutEffect(() => {
+    const ancla = anclaLectura.current;
+    anclaLectura.current = null;
+    if (!ancla?.fila.isConnected) return;
+    const panel = cuadricula.current;
+    const fila = ancla.fila.getBoundingClientRect();
+    const borde = bordeLectura(panel);
+    panel.scrollTop += fila.top - borde + Math.min(ancla.desplazamiento, fila.height - 1);
+  }, [ajustarTexto]);
 
   const catalogos = useMemo(() => Object.fromEntries(Object.entries(datos.catalogos)
     .map(([key, items]) => [key, new Map(items.map(item => [item.valor, item]))])), [datos.catalogos]);
@@ -792,6 +825,8 @@ export default function Inventario({ instrucciones }) {
               disabled={!descargaExcelHabilitada || estado !== 'conectado' || ocupado || exportando}>
               {exportando ? 'Preparando Excel…' : 'Descargar Excel'}
             </button>
+            <button type="button" className="secondary" aria-pressed={ajustarTexto}
+              onClick={alternarAjusteTexto}>Ajustar texto</button>
             <details className="column-menu">
               <summary className="secondary">Columnas</summary>
               <div className="columns-panel">
@@ -812,7 +847,8 @@ export default function Inventario({ instrucciones }) {
             <ResumenAvance filas={filasRegion} />
             <h2 className="titulo-detalle-avance">Detalle por registro</h2>
           </>}
-          <div ref={cuadricula} className="scroll-grid" tabIndex={0} aria-label={`Cuadrícula de ${tablaActual.titulo}`}>
+          <div ref={cuadricula} className="scroll-grid" data-texto-ajustado={ajustarTexto || undefined}
+            tabIndex={0} aria-label={`Cuadrícula de ${tablaActual.titulo}`}>
             <table aria-label={tablaActual.titulo} aria-rowcount={filas.length + (borrador ? 2 : 1)}
               style={{ width: `${visibles.reduce((ancho, campo) => ancho + campo.ancho, 0)}px` }}>
               <colgroup>{visibles.map(campo => <col key={campo.key} style={{ width: `${campo.ancho}px` }} />)}</colgroup>
@@ -838,14 +874,13 @@ export default function Inventario({ instrucciones }) {
                   {campo.fuentesPdf && <FuentesColumna campo={campo} />}
                 </div>
               </th>)}</tr></thead>
-              <tbody>
-                {borrador && <tr className="draft" key="nueva" onKeyDown={e => {
+                {borrador && <tbody><tr className="draft" key="nueva" onKeyDown={e => {
                   if (e.key === 'Escape' && !guardando) setBorrador(null);
                 }}>{visibles.map(campo => <td key={campo.key} data-editable={!campo.lectura || campo.crear || undefined}
                   data-asignacion={campo.crear ? undefined : campo.tablaAsignacion} data-validacion={campo.casillaValidacion}>
                   <CeldaNueva campo={campo} fila={borrador} catalogos={datos.catalogos} cambiar={cambiarBorrador} />
-                </td>)}</tr>}
-                <FilasContinuas filas={filas} columnas={visibles.length} cuadricula={cuadricula} editandoEnLinea={!!edicion || !!borrador}>
+                </td>)}</tr></tbody>}
+                <FilasContinuas filas={filas} columnas={visibles.length} cuadricula={cuadricula} ajustarTexto={ajustarTexto} editandoEnLinea={!!edicion || !!borrador}>
                   {(fila, indice) => <tr key={fila[tablaActual.pk]} aria-rowindex={indice + (borrador ? 3 : 2)}>{visibles.map(campo => {
                   const id = fila[tablaActual.pk];
                   if (campo.casillaValidacion) {
@@ -882,11 +917,10 @@ export default function Inventario({ instrucciones }) {
                         }}>{etiqueta}</button>}
                   </td>;
                 })}</tr>}</FilasContinuas>
-                {!borrador && !filas.length && <tr><td colSpan={visibles.length} className="empty-state">
+                {!borrador && !filas.length && <tbody><tr><td colSpan={visibles.length} className="empty-state">
                   <span>{estado === 'cargando' ? 'Cargando registros…' : estado === 'error' ? 'La tabla está pendiente de conexión.' : 'No hay registros para mostrar.'}</span>
                   {estado === 'error' && <button type="button" className="secondary" onClick={() => { setMensaje(null); cargar(tabla, true); }}>Reintentar</button>}
-                </td></tr>}
-              </tbody>
+                </td></tr></tbody>}
             </table>
           </div>
           {tabla === 'destinos' && <p id="nota-asignacion-destino" className="nota-asignacion">

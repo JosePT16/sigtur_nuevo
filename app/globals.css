@@ -281,6 +281,12 @@ th { position: sticky; top: 0; z-index: 2; color: #335149; background: #eaf3ed; 
 }
 
 .sort-column, .edit-cell { border: 0; border-radius: 0; background: transparent; color: inherit; }
+.scroll-grid[data-texto-ajustado] { overflow-anchor: auto; }
+.scroll-grid[data-texto-ajustado] :is(.static-cell, .edit-cell) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
 .sort-column { font-weight: 650; min-height: 36px; padding-block: 8px; }
 .sort-column:not(:disabled):hover { background: #deeee4; }
 .sort { color: #547166; margin-left: 7px; font-size: .8rem; }

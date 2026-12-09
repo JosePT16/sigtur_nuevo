@@ -4,6 +4,8 @@ La tarea es revisar **Destinos, Productos, Centros de soporte y Atractivos princ
 
 ## Cómo revisar una fila
 
+Si varios nombres se ven iguales porque el texto termina en «…», activa **Ajustar texto** en la barra de la tabla. Cada fila mostrará el contenido en varias líneas. Vuelve a pulsarlo para recuperar la vista compacta.
+
 1. En **Edición**, selecciona tu **Región**, elige una de las cuatro tablas y busca el registro por nombre. Comprueba el nombre del destino en el encabezado del PDF. Algunas fichas reúnen varios destinos.
 2. Lee la leyenda de columnas. **Verde** indica datos de consulta. En **rojo**, contrasta el dato y edítalo aquí si corresponde. En **amarillo**, comprueba la asignación y corrígela en la tabla que indica la ventana o la nota al pie.
 3. Usa el ícono **ⓘ** para localizar el cuadro y el campo exactos del PDF. Pasa el puntero, enfoca el ícono con el teclado o tócalo. Cuando figuren dos referencias, revisa ambas. Abre **Ver** o **Editar** para consultar el detalle.
